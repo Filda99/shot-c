@@ -16,6 +16,17 @@
     try { var p = new URL(u, location.href); return /^https?:$/.test(p.protocol) ? p.href : null; } catch (e) { return null; }
   }
 
+  /* UTM parametry na odkazech na Donio, ať Donio/analytika ukáže, kolik lidí přišlo z webu.
+     utm_content = umístění odkazu, bere se z atributu data-donio-link (hlavicka, menu, hudba). */
+  function donioUtm(url, place) {
+    var u = new URL(url);
+    u.searchParams.set('utm_source', 'web');
+    u.searchParams.set('utm_medium', 'referral');
+    u.searchParams.set('utm_campaign', 'donio');
+    if (place) { u.searchParams.set('utm_content', place); }
+    return u.href;
+  }
+
   function kc(n) { return nf.format(n).replace(/\s/g, ' ') + ' Kč'; }
 
   function plural(n, one, few, many) {
@@ -50,7 +61,7 @@
       var el = a.parentElement && a.parentElement.tagName === 'LI' ? a.parentElement : a;
       el.hidden = !live;
       if (!live) { return; }
-      a.href = CAMPAIGN.url;
+      a.href = donioUtm(CAMPAIGN.url, a.getAttribute('data-donio-link'));
       a.target = '_blank';
       a.rel = 'noopener';
     });
