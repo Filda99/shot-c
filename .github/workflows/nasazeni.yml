@@ -83,7 +83,9 @@ jobs:
       # nasazované kopie, takže lokální náhled se do statistik nepočítá.
       - name: Měření návštěvnosti
         env:
-          CF_ANALYTICS_TOKEN: ${{ vars.CF_ANALYTICS_TOKEN }}
+          # Token je veřejný (je vidět v HTML každé stránky), proto smí být tady.
+          # Proměnná repa CF_ANALYTICS_TOKEN má přednost.
+          CF_ANALYTICS_TOKEN: ${{ vars.CF_ANALYTICS_TOKEN || 'd7593324d95e45aea9aef251a59ea2f6' }}
         run: |
           if [ -z "$CF_ANALYTICS_TOKEN" ]; then
             echo "Proměnná CF_ANALYTICS_TOKEN není nastavená, měření se nepřidává."
