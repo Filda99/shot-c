@@ -11,6 +11,10 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', 'data', 'videos.json');
 const COUNT = 3;
+const ATTEMPTS = 3;
+// Když YouTube nejde stáhnout, vezmou se videa z právě nasazeného webu,
+// aby jeden neúspěšný běh nesmazal náhledy (2. 12. 2026: „fetch failed“).
+const LIVE = process.env.VIDEOS_LIVE_URL || 'https://shot-c.cz/data/videos.json';
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (compatible; shot-c.cz videa)',
   'Accept-Language': 'cs',
@@ -78,8 +82,30 @@ function parseVideosPage(html) {
   return out;
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** fetch s opakováním při chybě sítě nebo 5xx/429 (3 pokusy, pauza 7,5 s a 15 s). */
 async function get(url, opts) {
-  return fetch(url, Object.assign({ headers: HEADERS, signal: AbortSignal.timeout(30000) }, opts));
+  let last;
+  for (let i = 0; i < ATTEMPTS; i++) {
+    if (i) { await sleep(i * 7500); }
+    try {
+      const res = await fetch(url, Object.assign({ headers: HEADERS, signal: AbortSignal.timeout(30000) }, opts));
+      if (res.status < 500 && res.status !== 429) { return res; }
+      last = new Error('HTTP ' + res.status);
+      if (i === ATTEMPTS - 1) { return res; }
+    } catch (e) { last = e; }
+    console.log('Pokus ' + (i + 1) + ' (' + url + '): ' + (last && last.message));
+  }
+  throw last;
+}
+
+/** Videa z právě nasazeného webu (záloha, když YouTube nejde stáhnout). */
+async function fromLive() {
+  const res = await fetch(LIVE, { cache: 'no-store', signal: AbortSignal.timeout(30000) });
+  if (!res.ok) { throw new Error('HTTP ' + res.status); }
+  const live = await res.json();
+  return (live.videos || []).filter((v) => v && /^[\w-]{11}$/.test(v.id));
 }
 
 /** Shorts: /shorts/ID vrací 200, běžné video přesměruje na /watch. */
@@ -125,6 +151,12 @@ async function main() {
   }
   if (!videos.length) {
     try { videos = await fromFeed(data); } catch (e) { console.log('RSS: ' + e.message); }
+  }
+  if (!videos.length) {
+    try {
+      videos = await fromLive();
+      if (videos.length) { console.log('::warning::YouTube nejde stáhnout, nechávám videa z nasazeného webu.'); }
+    } catch (e) { console.log('Nasazený web: ' + e.message); }
   }
   videos = videos.slice(0, COUNT);
   if (!videos.length) { throw new Error('Videa se nepodařilo načíst.'); }

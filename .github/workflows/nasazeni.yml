@@ -60,7 +60,8 @@ jobs:
         continue-on-error: true
         run: if [ -f scripts/donio.js ]; then node scripts/donio.js; fi
 
-      # Poslední 3 videa z YouTube (RSS kanálu). Když selže, zůstanou dlaždice s odkazem na kanál.
+      # Poslední 3 videa z YouTube (záložka Videa, záložně RSS). Když YouTube neodpoví ani na
+      # opakované pokusy, zůstanou videa z právě nasazeného webu; teprve pak dlaždice s odkazem na kanál.
       - name: Videa z YouTube
         continue-on-error: true
         run: node scripts/youtube.js || git checkout -- data/videos.json
